@@ -46,14 +46,26 @@ server {
 EOF
 
 ln -sf "$SITE" /etc/nginx/sites-enabled/safelink-lab
+# Drop default site — it can steal :80 before our server_name matches.
+rm -f /etc/nginx/sites-enabled/default
 nginx -t
-systemctl reload nginx
+systemctl enable nginx
+systemctl restart nginx
+
+# Let's Encrypt HTTP-01 needs :80 reachable BEFORE certbot runs.
+if command -v ufw >/dev/null 2>&1; then
+  ufw allow 80/tcp comment 'safelink-lab-http-acme' || true
+  ufw allow 443/tcp comment 'safelink-lab-https' || true
+fi
+
+if ! curl -fsS --max-time 6 "http://127.0.0.1/.well-known/acme-challenge/ping" >/dev/null 2>&1; then
+  log "local nginx :80 OK (acme path not pre-seeded — expected)"
+fi
+if command -v ss >/dev/null 2>&1; then
+  ss -tlnp | grep -E ':80\b' || die "nginx is not listening on :80"
+fi
 
 certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$EMAIL" --redirect
-
-if command -v ufw >/dev/null 2>&1; then
-  ufw allow 'Nginx Full' comment 'safelink-lab-https' || true
-fi
 
 if [[ -n "$PUBLIC_URL" ]] && command -v safelink-lab >/dev/null 2>&1; then
   UNIT="/etc/systemd/system/safelink-lab.service"
