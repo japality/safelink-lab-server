@@ -1,37 +1,89 @@
 # safelink-lab-server
 
-> **SafeLink Guardian** 專用 Lab 探測伺服器 — 純 Go 單一二進位  
-> 僅供你在**自己擁有的 VPS** 上驗證 App Captive / TLS 探測，禁止用於未授權網絡。
+**SafeLink Guardian Lab probe server** — single Go binary for defensive WiFi validation.
 
-Companion app: [SafeLink Guardian](https://github.com/japality/safelink-guardian)（若 repo 名稱不同請自行替換）
+| | |
+|---|---|
+| **Copyright** | © 2026 [Japality Limited](https://github.com/japality) |
+| **License** | [MIT](LICENSE) |
+| **Companion app** | [SafeLink Guardian](https://github.com/japality/safelink-guardian) |
+
+> Deploy only on **VPS you own**. Used to verify App captive-portal / TLS probes — **not** for unauthorized networks.
 
 ---
 
-## 一分鐘安裝（VPS）
+## Cloud agent quick start
+
+```bash
+git clone https://github.com/japality/safelink-lab-server.git
+cd safelink-lab-server
+go build -o safelink-lab .
+go test ./...   # no tests yet — build is the smoke check
+
+# VPS one-liner (Ubuntu 22.04/24.04, as root):
+curl -fsSL https://raw.githubusercontent.com/japality/safelink-lab-server/main/scripts/install.sh | sudo bash
+
+# Stop / remove on VPS:
+curl -fsSL https://raw.githubusercontent.com/japality/safelink-lab-server/main/scripts/uninstall.sh | sudo bash
+```
+
+**App setting → Lab URL:** `http://YOUR_VPS_IP:8080`
+
+**Modes:** `safelink-lab mode healthy|captive|bad_tls`
+
+---
+
+## What this repo is
+
+Pure **Golang** (stdlib only). One process serves:
+
+| Port | Protocol | Purpose |
+|------|----------|---------|
+| `:8080` | HTTP | Main Lab endpoints (App uses this URL) |
+| `:8443` | HTTPS (self-signed) | `bad_tls` mode — TLS anomaly probe |
+
+### Endpoints
+
+| Path | Description |
+|------|-------------|
+| `GET /generate_204` | Android captive check (204 or 302) |
+| `GET /lab/status` | Mode JSON for regression scripts |
+| `GET /api/captive-portal` | RFC 8908 Capport API |
+| `GET /portal` | Fake login page (captive redirect target) |
+
+Static pages are embedded via `//go:embed static/*`.
+
+---
+
+## Install on VPS
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/japality/safelink-lab-server/main/scripts/install.sh | sudo bash
 ```
 
-自訂：
+Options (env):
 
 ```bash
 sudo SAFELINK_LAB_MODE=healthy \
-     SAFELINK_ALLOW_FROM=你的公網IP \
-     SAFELINK_LAB_PUBLIC_URL=http://你的VPS:8080 \
+     SAFELINK_ALLOW_FROM=YOUR_PUBLIC_IP \
+     SAFELINK_LAB_PUBLIC_URL=http://YOUR_VPS:8080 \
      bash -c "$(curl -fsSL https://raw.githubusercontent.com/japality/safelink-lab-server/main/scripts/install.sh)"
 ```
 
-## 關閉 / 移除
+Installs `/usr/local/bin/safelink-lab`, systemd unit `safelink-lab`, data in `/var/lib/safelink-lab`.
+
+---
+
+## Uninstall / stop
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/japality/safelink-lab-server/main/scripts/uninstall.sh | sudo bash
 
-# 連資料一併刪：
+# Also delete certs + mode file:
 sudo SAFELINK_REMOVE_DATA=1 bash -c "$(curl -fsSL .../uninstall.sh)"
 ```
 
-或 SSH 後：
+Or SSH:
 
 ```bash
 sudo systemctl stop safelink-lab
@@ -40,68 +92,42 @@ sudo systemctl disable safelink-lab
 
 ---
 
-## App 設定
-
-設定 → **Lab 探測 URL**：
-
-```text
-http://你的VPS公網IP:8080
-```
-
-## 模式
+## Local development
 
 ```bash
-safelink-lab mode healthy    # generate_204 → 204
-safelink-lab mode captive    # generate_204 → 302，Portal 疑似
-safelink-lab mode bad_tls    # :8443 自簽 TLS 異常
-safelink-lab status
-```
-
----
-
-## 架構（全在 Golang）
-
-| 埠 | 協定 | 用途 |
-|----|------|------|
-| `:8080` | HTTP | Lab 主端點（App 填這個 URL） |
-| `:8443` | HTTPS 自簽 | `bad_tls` 模式 TLS 探測 |
-
-**端點：**
-
-| 路徑 | 說明 |
-|------|------|
-| `GET /generate_204` | Android Captive 探測 |
-| `GET /lab/status` | 模式 JSON |
-| `GET /api/captive-portal` | RFC 8908 Capport |
-| `GET /portal` | captive 假登入頁 |
-
-- 無第三方 Go 依賴（僅標準庫）
-- 靜態頁 `static/*.html` 內嵌 `//go:embed`
-- TLS 證書首次啟動自動生成（自簽，非 Let's Encrypt）
-
----
-
-## 本機開發
-
-```bash
-git clone https://github.com/japality/safelink-lab-server.git
-cd safelink-lab-server
 go build -o safelink-lab .
 ./safelink-lab serve -data /tmp/sl-data -mode captive
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/generate_204
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/generate_204   # 302
+./safelink-lab mode healthy
+curl -s http://127.0.0.1:8080/lab/status
 ```
 
 ---
 
-## 發布到 GitHub（維護者）
+## Repository layout
+
+```
+├── main.go                 # HTTP + TLS servers, mode switching
+├── static/                 # index.html, portal.html (embedded)
+├── scripts/
+│   ├── install.sh          # VPS install
+│   ├── uninstall.sh        # VPS remove
+│   └── publish-github.sh   # Maintainer publish helper
+├── systemd/safelink-lab.service
+├── LICENSE                 # MIT — Japality Limited
+└── README.md
+```
+
+---
+
+## Regression (from SafeLink Guardian repo)
 
 ```bash
-gh auth login
-bash scripts/publish-github.sh
+SAFELINK_LAB_URL=http://YOUR_VPS:8080 bash scripts/lab_regression.sh
 ```
 
 ---
 
-## 授權
+## Legal
 
-MIT — 防禦驗證用途 only.
+MIT licensed. Intended for **defensive validation** on infrastructure you control. Japality Limited provides no warranty. Do not use to intercept third-party traffic without authorization.
