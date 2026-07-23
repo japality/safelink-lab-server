@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -79,7 +80,7 @@ Usage:
   safelink-lab status
 
 Install from GitHub (on your VPS):
-  curl -fsSL https://raw.githubusercontent.com/japality/safelink-lab-server/main/scripts/install.sh | sudo bash
+  curl -fsSL https://raw.githubusercontent.com/YOUR_ORG/safelink-guardian/main/lab/safelink-lab-server/scripts/install.sh | sudo bash
 
 Environment:
   SAFELINK_LAB_DATA_DIR   State directory (default /var/lib/safelink-lab)
@@ -246,21 +247,47 @@ func runServe(args []string) {
 		_, _ = io.WriteString(w, "SafeLink lab self-signed TLS endpoint\n")
 	})
 
-	certPath, keyPath, err := ensureLabCert(cfg.certDir, cfg.httpAddr)
-	if err != nil {
-		log.Fatalf("tls cert: %v", err)
-	}
-	tlsSrv := &http.Server{
-		Addr:              cfg.tlsAddr,
-		Handler:           tlsMux,
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	go runTlsLoop(cfg, tlsMux)
 
-	log.Printf("TLS listening on %s (self-signed, mode=bad_tls)", cfg.tlsAddr)
 	log.Printf("current mode=%s (change: safelink-lab mode captive)", readMode(cfg))
-	if err := tlsSrv.ListenAndServeTLS(certPath, keyPath); err != nil && err != http.ErrServerClosed {
-		log.Fatalf("tls: %v", err)
+	select {} // HTTP goroutine above runs forever
+}
+
+func runTlsLoop(cfg config, handler http.Handler) {
+	var srv *http.Server
+	for {
+		mode := readMode(cfg)
+		if mode == modeBadTLS {
+			if srv == nil {
+				certPath, keyPath, err := ensureLabCert(cfg.certDir, cfg.httpAddr)
+				if err != nil {
+					log.Printf("tls cert: %v", err)
+					time.Sleep(3 * time.Second)
+					continue
+				}
+				srv = &http.Server{
+					Addr:              cfg.tlsAddr,
+					Handler:           handler,
+					ReadHeaderTimeout: 10 * time.Second,
+				}
+				log.Printf("TLS listening on %s (self-signed, mode=bad_tls)", cfg.tlsAddr)
+				go func() {
+					if err := srv.ListenAndServeTLS(certPath, keyPath); err != nil && err != http.ErrServerClosed {
+						log.Printf("tls: %v", err)
+					}
+				}()
+			}
+		} else if srv != nil {
+			_ = srv.Shutdown(context.Background())
+			srv = nil
+			log.Printf("TLS stopped (mode=%s)", mode)
+		}
+		time.Sleep(2 * time.Second)
 	}
+}
+
+func runServeOldTlsBlockRemoved(cfg config) {
+	_ = cfg
 }
 
 func publicBase(r *http.Request, cfg config) string {
