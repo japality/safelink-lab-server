@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SafeLink Lab</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+    code { background: #f0f0f0; padding: 0.1rem 0.35rem; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>SafeLink Guardian Lab</h1>
+  <p>這是<strong>防禦驗證</strong>用端點，僅供擁有者測試 App 探測邏輯。</p>
+  <ul>
+    <li><code>/generate_204</code> — Captive 探測</li>
+    <li><code>/lab/status</code> — 目前模式 JSON</li>
+    <li><code>/api/captive-portal</code> — RFC 8908 Capport API</li>
+    <li><code>/portal</code> — 假登入頁（captive 模式轉址目標）</li>
+  </ul>
+  <p>切換模式：<code>safelink-lab mode captive</code></p>
+</body>
+</html>

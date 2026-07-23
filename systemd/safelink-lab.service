@@ -1,0 +1,25 @@
+[Unit]
+Description=SafeLink Guardian Lab probe server
+Documentation=https://github.com/safelink-guardian/safelink-guardian/tree/main/lab/safelink-lab-server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=SAFELINK_LAB_DATA_DIR=/var/lib/safelink-lab
+# Set your public URL so Capport JSON points at your VPS (recommended):
+# Environment=SAFELINK_LAB_PUBLIC_URL=http://YOUR_VPS_IP:8080
+ExecStart=/usr/local/bin/safelink-lab serve -http :8080 -tls :8443
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=65536
+
+# Hardening (adjust if you run as non-root)
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/safelink-lab
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

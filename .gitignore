@@ -1,0 +1,5 @@
+/safelink-lab
+*.exe
+*.test
+/dist/
+/vendor/
