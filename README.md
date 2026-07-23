@@ -27,7 +27,9 @@ curl -fsSL https://raw.githubusercontent.com/japality/safelink-lab-server/main/s
 curl -fsSL https://raw.githubusercontent.com/japality/safelink-lab-server/main/scripts/uninstall.sh | sudo bash
 ```
 
-**App setting → Lab URL:** `http://YOUR_VPS_IP:8080`
+**App setting → Lab URL:** `https://YOUR_DOMAIN` (recommended) or `http://YOUR_VPS:8080`
+
+**HTTPS (port 443):** after install, run `scripts/setup-nginx-https.sh` with Let's Encrypt — see below.
 
 **Modes:** `safelink-lab mode healthy|captive|bad_tls`
 
@@ -47,6 +49,7 @@ Pure **Golang** (stdlib only). One process serves:
 | Path | Description |
 |------|-------------|
 | `GET /generate_204` | Android captive check (204 or 302) |
+| `GET /probe/https` | App HTTPS reachability (204 or 302) — user-owned probe only |
 | `GET /lab/status` | Mode JSON for regression scripts |
 | `GET /api/captive-portal` | RFC 8908 Capport API |
 | `GET /portal` | Fake login page (captive redirect target) |
@@ -71,6 +74,19 @@ sudo SAFELINK_LAB_MODE=healthy \
 ```
 
 Installs `/usr/local/bin/safelink-lab`, systemd unit `safelink-lab`, data in `/var/lib/safelink-lab`.
+
+### HTTPS on your domain (e.g. `https://japality.top`)
+
+Point DNS A record to your VPS, then:
+
+```bash
+sudo SAFELINK_DOMAIN=japality.top \
+     SAFELINK_LAB_PUBLIC_URL=https://japality.top \
+     SAFELINK_LE_EMAIL=you@example.com \
+     bash -c "$(curl -fsSL https://raw.githubusercontent.com/japality/safelink-lab-server/main/scripts/setup-nginx-https.sh)"
+```
+
+App **Lab URL** → `https://japality.top` (no `:8080`). Nginx proxies to `:8080`; Let's Encrypt provides the TLS cert.
 
 ---
 

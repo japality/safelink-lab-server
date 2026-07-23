@@ -115,6 +115,8 @@ log " Mode:     $(SAFELINK_LAB_DATA_DIR="$DATA_DIR" "$INSTALL_BIN" status 2>/dev
 log ""
 log " App 設定 → Lab 探測 URL:"
 log "   http://${IP_HINT}:8080"
+log "   或 HTTPS: SAFELINK_DOMAIN=你的域名 bash scripts/setup-nginx-https.sh"
+log "   然後 App 填 https://你的域名"
 log ""
 log " Switch modes:"
 log "   safelink-lab mode healthy | captive | bad_tls"

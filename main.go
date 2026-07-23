@@ -212,6 +212,9 @@ func runServe(args []string) {
 	mux.HandleFunc("/generate_204", func(w http.ResponseWriter, r *http.Request) {
 		handleGenerate204(w, r, cfg)
 	})
+	mux.HandleFunc("/probe/https", func(w http.ResponseWriter, r *http.Request) {
+		handleProbeHTTPS(w, r, cfg)
+	})
 	mux.HandleFunc("/lab/status", func(w http.ResponseWriter, r *http.Request) {
 		handleLabStatus(w, r, cfg)
 	})
@@ -316,6 +319,15 @@ func handleGenerate204(w http.ResponseWriter, r *http.Request, cfg config) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// handleProbeHTTPS — App HTTPS reachability probe (user-owned Lab URL only).
+func handleProbeHTTPS(w http.ResponseWriter, r *http.Request, cfg config) {
+	if readMode(cfg) == modeCaptive {
+		http.Redirect(w, r, "/portal", http.StatusFound)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func handleLabStatus(w http.ResponseWriter, r *http.Request, cfg config) {
 	w.Header().Set("Content-Type", "application/json")
 	mode := readMode(cfg)
@@ -323,25 +335,31 @@ func handleLabStatus(w http.ResponseWriter, r *http.Request, cfg config) {
 	switch mode {
 	case modeCaptive:
 		payload = map[string]any{
-			"mode":             modeCaptive,
-			"expect_captive":   true,
-			"expect_tls_lab":   false,
-			"generate_204":     302,
+			"mode":               modeCaptive,
+			"expect_captive":     true,
+			"expect_tls_lab":     false,
+			"generate_204":       302,
+			"probe_https":        302,
+			"probe_https_path":   "/probe/https",
 		}
 	case modeBadTLS:
 		payload = map[string]any{
-			"mode":             modeBadTLS,
-			"expect_captive":   false,
-			"expect_tls_lab":   true,
-			"tls_port":         8443,
-			"generate_204":     204,
+			"mode":               modeBadTLS,
+			"expect_captive":     false,
+			"expect_tls_lab":     true,
+			"tls_port":           8443,
+			"generate_204":       204,
+			"probe_https":        204,
+			"probe_https_path":   "/probe/https",
 		}
 	default:
 		payload = map[string]any{
-			"mode":             modeHealthy,
-			"expect_captive":   false,
-			"expect_tls_lab":   false,
-			"generate_204":     204,
+			"mode":               modeHealthy,
+			"expect_captive":     false,
+			"expect_tls_lab":     false,
+			"generate_204":       204,
+			"probe_https":        204,
+			"probe_https_path":   "/probe/https",
 		}
 	}
 	enc := json.NewEncoder(w)
